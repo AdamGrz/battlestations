@@ -2,10 +2,11 @@
 // The server is the referee: each player only ever receives their OWN fleet plus public information.
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const NAMES=['Submarine','Destroyer','Missile Destroyer','Light Cruiser','Battlecruiser','Battleship','Frigate'];
-const CNT=[2,2,1,2,2,1,2],PTS=[1,1,3,2,3,2,1];
+const CNT=[2,2,1,2,1,2,2],PTS=[1,1,3,2,3,2,1];
 const BT=[[3,4,5],[0,4,5,6],[0,1,2,3,5],[1,2,6],[1,2,3,5,6],[1,2,3,4,5],[0,1]]; // BT[a] = ship types that type a beats (Table 1)
 const LOG_SHIPS=false; // false: the public log names only destroyed ships (survivors stay hidden); true: log every revealed ship type
 const AB=['S','D','MD','LC','BC','B','F'];
+const CD_MS=3000,CD_HOLD=600; // countdown 3..0 after both players lock; the 0 stays on screen briefly before attacks resolve
 const SIDE=['Yellow','Blue'];
 const games=new Map();
 const rnd=n=>crypto.randomBytes(n).toString('hex');
@@ -61,15 +62,18 @@ function act(g,s,p){
   if(g.status!=='play')return'Game is not in progress';
   if(op==='proceed'){if(g.phase!=='results')return'Nothing to proceed from';g.proceed[s]=1;
     if(g.proceed[0]&&g.proceed[1]){g.phase='orders';g.rep=null;g.proceed=[0,0]}g.t=Date.now();return}
-  if(g.phase!=='orders')return'Both players must press Proceed first';
+  if(g.phase==='countdown')return'Orders are locked in – resolving'; if(g.phase!=='orders')return'Both players must press Proceed first';
   if(op==='lock'){if(g.orders[s])return'Orders already locked';const r=checkOrders(g,s,p.orders);if(typeof r==='string')return r;
-    g.orders[s]=r;if(g.orders[0]&&g.orders[1])resolve(g);g.t=Date.now();return}
+    g.orders[s]=r;
+    if(g.orders[0]&&g.orders[1]){g.phase='countdown';g.cdEnd=Date.now()+CD_MS; // orders are frozen (no unlock) until the countdown ends
+      g.timer=setTimeout(()=>{g.timer=null;if(g.phase==='countdown'){resolve(g);send(g)}},CD_MS+CD_HOLD)}
+    g.t=Date.now();return}
   if(op==='unlock'){if(!g.orders[s])return'Nothing to unlock';g.orders[s]=null;return}
   return'Unknown action'}
 function view(g,seat){const o=1-seat,over=g.status==='over';
   return{id:g.id,you:seat,names:g.names,priv:g.priv,status:g.status,turn:g.turn,board:g.boards[seat],enemy:g.boards[o].map(t=>t>=0?1:0),
     efull:over?g.boards[o]:null,ready:g.ready,locked:g.orders.map(x=>!!x),mine:g.orders[seat],ev:g.ev,des:g.des,winner:g.winner,why:g.why,
-    rep:g.rep,phase:g.phase,proceed:g.proceed,log:g.log.slice(-300),repN:g.repN,online:[0,1].map(i=>g.clients.some(c=>c.seat===i))}}
+    rep:g.rep,phase:g.phase,cd:g.phase==='countdown'?Math.max(0,g.cdEnd-Date.now()):null,proceed:g.proceed,log:g.log.slice(-300),repN:g.repN,online:[0,1].map(i=>g.clients.some(c=>c.seat===i))}}
 function send(g){for(const c of g.clients)c.res.write('data: '+JSON.stringify(view(g,c.seat))+'\n\n')}
 const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.pdf':'application/pdf','.jpg':'image/jpeg','.png':'image/png'};
 function handle(req,res){
@@ -109,6 +113,6 @@ if(require.main===module){
     .listen(process.env.PORT||3000,()=>console.log('Battle Stations on port '+(process.env.PORT||3000)));
   process.on('uncaughtException',e=>console.error('uncaught:',e)); // one bad request must never kill every running game
   setInterval(()=>{const now=Date.now();for(const[id,g]of games){const w=g.status==='waiting';if(w&&g.clients.some(c=>c.seat===g.made))g.t=now;
-    if(now-g.t>(w?10*6e4:6*36e5))games.delete(id)}},6e4);
+    if(now-g.t>(w?10*6e4:6*36e5)){if(g.timer)clearTimeout(g.timer);games.delete(id)}}},6e4);
 }
 module.exports={resolve,checkOrders,newGame,act,view,BT};

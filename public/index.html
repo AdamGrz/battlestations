@@ -28,9 +28,16 @@ button{cursor:pointer}button.on{background:var(--acc);color:var(--card);border-c
 .main{display:grid;grid-template-columns:250px 1fr;gap:12px;align-items:start}.main.nolog{grid-template-columns:1fr}
 #log{max-height:80vh;overflow:auto;font-size:12.5px;position:sticky;top:8px}#log div{padding:1px 0;border-bottom:1px solid var(--line)}#log .lh{font-weight:700;color:var(--acc);margin-top:6px}
 .leg{font-size:12px;color:var(--mut);margin:8px 0}
-@media(max-width:900px){.main{grid-template-columns:1fr}#log{order:2;max-height:240px;position:static}}.o{color:var(--y);font-weight:700}.bl{color:var(--b);font-weight:700}
+@media(max-width:900px){.main{grid-template-columns:1fr}#log{order:2;max-height:240px;position:static}}.hdr{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:50;padding:12px}
+.pop{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:16px;width:min(94vw,600px);max-height:90vh;overflow:auto;position:relative}
+.pop h2{margin-top:0;padding-right:40px}.pop table{width:100%;border-collapse:collapse;font-size:14px}.pop th,.pop td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}.pop th{background:var(--hi);color:var(--acc)}
+.pop .x{position:absolute;top:8px;right:8px;width:34px;height:34px;padding:0;font-size:20px;line-height:1;font-weight:700}
+#cd{z-index:100;flex-direction:column;color:#fff;text-align:center;font-weight:700;text-shadow:0 2px 8px #000}#cd .n{font-size:min(40vw,220px);line-height:1}#cd .t{font-size:20px}
+.o{color:var(--y);font-weight:700}.bl{color:var(--b);font-weight:700}
+.by{display:block;font-size:13px;font-weight:400;letter-spacing:.04em;text-transform:none;margin-top:2px}.by a{color:inherit;text-decoration:underline}.by a:hover{opacity:.8}
 </style></head><body><div class="w">
-<h1>BATTLE STATIONS!</h1>
+<div class="hdr"><h1>BATTLE STATIONS!<span class="by">by <a href="https://ag.adam-g-99c.workers.dev/">AdamG</a></span></h1><button id="cheat" class="hide">Cheat Sheet</button></div>
 <div id="lobby" class="card">
  <div class="tools"><input id="name" placeholder="Your name" maxlength="16"><button id="rules">Rules (PDF)</button></div>
  <h2>Open games</h2><div id="list"></div>
@@ -39,12 +46,16 @@ button{cursor:pointer}button.on{background:var(--acc);color:var(--card);border-c
  <p id="msg" class="mut"></p></div>
 <div id="ui" class="hide"><p id="status" class="mut"></p><div class="main" id="main"><aside id="log" class="card"></aside><div id="game"></div></div></div>
 </div>
+<div id="cs" class="modal hide"><div class="pop" role="dialog" aria-modal="true" aria-label="Cheat Sheet"><button class="x" id="csx" aria-label="Close">&times;</button><h2>Table 1. Resolving Attacks</h2><table id="cst"></table></div></div>
+<div id="cd" class="modal hide"><div class="t">Orders locked – resolving attacks in</div><div class="n" id="cdn">3</div></div>
 <script>
 const N=['Submarine','Destroyer','Missile Destroyer','Light Cruiser','Battlecruiser','Battleship','Frigate'],PTS=[1,1,3,2,3,2,1],COL=['Yellow','Blue'];
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const AB=['S','D','MD','LC','BC','B','F'];
 const img=(s,t)=>`<img class="sh" alt="${N[t]}" title="${N[t]}" src="img/${s?'b':'y'}${t}.jpg"><span class="ab" title="${N[t]}">${AB[t]}</span>`,tok=k=>`<img class="tk" alt="${k}" src="img/${k}.jpg">`;
 const blank=()=>({swap:[-1,-1],f1:-1,f2:-1,ev:-1,t1:-1,t2:-1});
+// remove tokens (and their aim) only from the given lanes; everything else stays as placed
+const dropTokens=(o,ls)=>{const n={...o,swap:[-1,-1]};for(const k of['f1','f2','ev'])if(ls.includes(n[k])){n[k]=-1;if(k[0]==='f')n['t'+k[1]]=-1}return n};
 const swp=(b,s)=>{b=[...b];if(s[0]>=0&&s[1]>=0)[b[s[0]],b[s[1]]]=[b[s[1]],b[s[0]]];return b};
 let id,tok_,es,game=null,seat=0,ord=blank(),tool='f1',sel=-1,lastTurn=0,hint='';
 const post=async(p,b)=>(await fetch('/api/'+p,{method:'POST',body:JSON.stringify(b)})).json();
@@ -58,7 +69,7 @@ function connect(){if(es)es.close();es=new EventSource(`/api/events?id=${id}&tok
  es.onerror=async()=>{if(es.readyState!==2)return;const r=await post('act',{id,token:tok_,op:'ping'}).catch(()=>null);
   if(r&&r.error==='Game not found'){delete localStorage['bs'+id];location.href=location.pathname;return}setTimeout(connect,2000)}}
 function enter(r){if(r.error){$('#msg').textContent=r.error;return}id=r.id;tok_=r.token;localStorage['bs'+id]=tok_;location.hash=id;
- $('#lobby').classList.add('hide');$('#ui').classList.remove('hide');connect()}
+ $('#lobby').classList.add('hide');$('#ui').classList.remove('hide');$('#cheat').classList.remove('hide');connect()}
 const getName=()=>{const v=$('#name').value.trim();if(!v){$('#msg').textContent='Enter your name first';$('#name').focus();return null}localStorage.bsName=v;return v};
 $('#name').value=localStorage.bsName||'';
 $('#create').onclick=async()=>{const name=getName();if(!name)return;enter(await post('create',{name,priv:$('#priv').checked}))};
@@ -75,12 +86,27 @@ refreshLobby();setInterval(refreshLobby,3000);
 $('#rules').onclick=()=>window.open('rules/BATTLE_STATIONS.pdf','_blank');
 const h=location.hash.slice(1).toUpperCase();if(h){$('#code').value=h;if(localStorage['bs'+h])enter({id:h,token:localStorage['bs'+h]})}
 
+// ---- cheat sheet & countdown ----
+const BT=[[3,4,5],[0,4,5,6],[0,1,2,3,5],[1,2,6],[1,2,3,5,6],[1,2,3,4,5],[0,1]]; // BT[a] = ship types that type a beats (Table 1)
+$('#cst').innerHTML='<tr><th>Ship</th><th>Beats</th></tr>'+BT.map((b,a)=>`<tr><td>${N[a]} (${AB[a]})</td><td>${b.map(t=>N[t]).join(', ')}</td></tr>`).join('');
+const csOpen=()=>!$('#cs').classList.contains('hide');
+function setCheat(on){$('#cs').classList.toggle('hide',!on)}
+$('#cheat').onclick=()=>{if(!cdOn)setCheat(true)};
+$('#csx').onclick=()=>setCheat(false);
+let cdOn=false,cdEnd=0,cdTimer=null;
+function cdTick(){const n=Math.max(0,Math.ceil((cdEnd-Date.now())/1000));$('#cdn').textContent=Math.min(n,3)}
+function syncCountdown(G){const on=G.status==='play'&&G.phase==='countdown'&&G.cd!=null;
+ if(on){cdEnd=Date.now()+G.cd;if(!cdOn){setCheat(false)} // the popup closes when the countdown starts
+  cdOn=true;$('#cd').classList.remove('hide');cdTick();if(!cdTimer)cdTimer=setInterval(cdTick,100)}
+ else{cdOn=false;$('#cd').classList.add('hide');if(cdTimer){clearInterval(cdTimer);cdTimer=null}}
+ $('#cheat').disabled=cdOn}
+
 // ---- rendering ----
 const list=(s,a)=>a.length?a.map(t=>`<div class="plate">${img(s,t)}</div>`).join(''):'<span class="mut">none yet</span>';
 const lane=(attr,i,plate,tks,cls='')=>`<div class="lane ${cls}" ${attr}="${i}"><b>${i+1}</b><div class="plate">${plate}</div><div class="tks">${tks}</div></div>`;
 const LEG='<div class="leg">'+N.map((n,i)=>AB[i]+' = '+n).join(' · ')+'</div>';
 function render(){
- const g=$('#game'),G=game;if(!G)return;const opp=1-seat,names=G.names.map(esc),mine=COL[seat];
+ const g=$('#game'),G=game;if(!G)return;syncCountdown(G);const opp=1-seat,names=G.names.map(esc),mine=COL[seat];
  $('#log').classList.toggle('hide',G.status==='waiting');$('#main').classList.toggle('nolog',G.status==='waiting');
  if(G.status!=='waiting'){const lg=$('#log');lg.innerHTML='<h2 style="margin-top:0">Log</h2>'+G.log.map(l=>`<div class="${l.h?'lh':''}">${esc(l.t)}</div>`).join('');lg.scrollTop=lg.scrollHeight}
  if(G.status==='waiting'){$('#status').textContent='';
@@ -105,7 +131,7 @@ function render(){
  let top='';
  if(over)top=`<div class="big">${G.winner<0?'Draw.':G.winner===seat?'You win!':'You lose.'} ${esc(G.why)}.</div><div class="card">${summary}</div>`;
  else if(results)top=`<div class="card"><b>Turn ${G.turn-1} results</b><br>${summary}<div class="tools">${G.proceed[seat]?'<span class="mut">Waiting for your opponent to press Proceed…</span>':'<button data-act="proceed" class="on">Proceed</button>'}${G.proceed[opp]&&!G.proceed[seat]?'<span class="mut">Opponent is ready to proceed.</span>':''}</div></div>`;
- else if(locked)top=`<p class="mut">Orders locked. ${G.locked[opp]?'Resolving…':'Waiting for opponent…'} <button data-act="unlock">Unlock</button></p>`;
+ else if(locked)top=G.phase==='countdown'?`<p class="mut">Both players have locked in. Resolving attacks…</p>`:`<p class="mut">Orders locked. Waiting for opponent… <button data-act="unlock">Unlock</button></p>`;
  else top=`<div class="tools">${T('swap','Swap ships',G.turn<2)}${T('f1','Fire 1')}${T('f2','Fire 2')}${T('ev',`Evasion (${G.ev[seat]} left)`,G.ev[seat]<1)}<button data-act="clear">Clear</button><button data-act="lock" class="on">Lock orders</button></div>
   <p class="mut">${esc(hint)||'Pick a tool, click your lane, then (for Fire) click an enemy lane to aim.'}${G.locked[opp]?' Opponent has locked in.':''}</p>`;
  g.innerHTML=top+`<div class="cols"><div class="card"><h2 style="margin-top:0">Your fleet (${mine})</h2>${vb.map(ownRow).join('')}</div>
@@ -114,7 +140,7 @@ function render(){
  <h2>Your ships lost · ${sc(opp)} pts for the enemy</h2><div class="card"><div class="row">${list(seat,G.des[opp])}</div></div>`}
 
 $('#game').addEventListener('click',async ev=>{
- const t=ev.target.closest('[data-s],[data-m],[data-e],[data-tool],[data-act]');if(!t||!game)return;const d=t.dataset,G=game;
+ if(cdOn||csOpen())return;const t=ev.target.closest('[data-s],[data-m],[data-e],[data-tool],[data-act]');if(!t||!game)return;const d=t.dataset,G=game;
  if(G.status==='setup'){if(G.ready[seat])return;
   if(d.s!==undefined){const i=+d.s;if(sel<0){sel=i;render()}else{const b=[...G.board];[b[sel],b[i]]=[b[i],b[sel]];sel=-1;await act({op:'board',board:b})}}
   else if(d.act==='shuf'){const b=[...G.board];for(let i=11;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}await act({op:'board',board:b})}
@@ -123,10 +149,10 @@ $('#game').addEventListener('click',async ev=>{
  if(d.act==='proceed'){await act({op:'proceed'});return}
  if(d.act==='unlock'){await act({op:'unlock'});return}
  if(G.mine||G.phase!=='orders')return;
- if(d.tool){if(d.tool==='swap'&&ord.swap[0]>=0){ord=blank();tool='swap';sel=-1;hint='Swap cancelled and tokens cleared. Pick two ships to swap.'}else{tool=d.tool;sel=-1;hint=''}render()}
+ if(d.tool){if(d.tool==='swap'&&ord.swap[0]>=0){ord=dropTokens(ord,ord.swap);tool='swap';sel=-1;hint='Swap cancelled (tokens on those two lanes removed). Pick two ships to swap.'}else{tool=d.tool;sel=-1;hint=''}render()}
  else if(d.m!==undefined){const i=+d.m,vb=swp(G.board,ord.swap);
   if(tool==='swap'){if(ord.swap[0]>=0){hint='A swap is already set – click “Swap ships” again to cancel it.';render();return}
-   if(G.board[i]<0)return;if(sel<0)sel=i;else if(sel!==i){ord=blank();ord.swap=[sel,i];sel=-1;tool='f1';hint='Ships swapped (tokens cleared) – now place your tokens on the new positions.'}else sel=-1}
+   if(G.board[i]<0)return;if(sel<0)sel=i;else if(sel!==i){ord=dropTokens(ord,[sel,i]);ord.swap=[sel,i];sel=-1;tool='f1';hint='Ships swapped (tokens on those two ships removed) – place tokens on the new positions.'}else sel=-1}
   else{if(vb[i]<0)return;const k=tool;if(ord[k]===i){ord[k]=-1;if(k[0]==='f')ord['t'+k[1]]=-1}
    else{['f1','f2','ev'].forEach(x=>{if(ord[x]===i){ord[x]=-1;if(x[0]==='f')ord['t'+x[1]]=-1}});ord[k]=i;hint=k==='ev'?'':'Now click an enemy lane to aim Fire '+k[1]+'.'}}
   render()}
