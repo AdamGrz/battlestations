@@ -3,47 +3,64 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Battle Stations!</title>
 <style>
-:root{--bg:#eef2f6;--card:#fff;--ink:#16202c;--mut:#5b6b7c;--line:#c9d3dd;--acc:#1b2a41;--hi:#fff3c4;--y:#c98f00;--b:#1f3fd0;color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#0f1720;--card:#1a2431;--ink:#e6edf4;--mut:#93a4b6;--line:#2c3a4a;--acc:#9db8d6;--hi:#3a3420;--y:#f0b429;--b:#7a93ff;color-scheme:dark}}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+:root{--bg:#1d2125;--card:#2a2f34;--ink:#e8e4d8;--mut:#b9b4a6;--line:#444b52;--acc:#e0a43a;--hi:#3d3522;--y:#e0a43a;--b:#5d86b8;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Bahnschrift,"Arial Narrow",system-ui,sans-serif}
 .w{max-width:1350px;margin:0 auto;padding:14px}.hide{display:none!important}
-h1{margin:0 0 6px;font-size:26px;letter-spacing:.04em;color:var(--acc)}h2{margin:14px 0 6px;font-size:15px;color:var(--acc)}
+h1{margin:0 0 6px;font-size:26px;letter-spacing:.06em;color:var(--ink)}h2{margin:14px 0 6px;font-size:15px;letter-spacing:.04em;color:var(--acc)}
 .mut{color:var(--mut)}.cols{display:grid;gap:12px;grid-template-columns:1fr 1fr}
 @media(max-width:760px){.cols{grid-template-columns:1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
-.lane{display:grid;grid-template-columns:26px 1fr 92px;gap:6px;align-items:center;margin:3px 0;padding:2px 4px;border-radius:8px;border:2px solid transparent;cursor:pointer}
-.lane.sel{border-color:var(--y);background:var(--hi)}.lane.flash{border-color:#d33;background:var(--hi)}
+.card{background:var(--card);border:1px solid var(--line);padding:10px}
+.lane{display:grid;grid-template-columns:26px 1fr 92px;gap:6px;align-items:center;margin:3px 0;padding:2px 4px;border:2px solid transparent;cursor:pointer}
+.lane.sel{border-color:var(--y);background:var(--hi)}.lane.flash{border-color:#d9534f;background:var(--hi)}
 .lane b{text-align:center;color:var(--mut)}
-.plate{background:#fff;border:1px solid var(--line);border-radius:6px;height:40px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 6px;overflow:hidden;color:#778}
+.plate{background:#fff;border:1px solid var(--line);height:40px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 6px;overflow:hidden;color:#778}
 .ab{font-weight:700;font-size:12px;color:#334;min-width:22px;text-align:right}
 .q{font-size:22px;font-weight:700;color:#556}.sh{flex:1;min-width:0;max-width:calc(100% - 30px);max-height:36px;object-fit:contain}
 .tks{display:flex;gap:3px;align-items:center}.tk{width:24px;height:24px}
-.chip{font-size:11px;font-weight:700;text-transform:uppercase;color:#a00}.chip.evaded{color:#06a}.chip.survived{color:#a60}.chip.atk{color:var(--mut)}
-button,input,select{font:inherit;padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
-button{cursor:pointer}button.on{background:var(--acc);color:var(--card);border-color:var(--acc)}button:disabled{opacity:.45;cursor:default}
+.chip{font-size:11px;font-weight:700;text-transform:uppercase;color:#ff6b5e}.chip.evaded{color:#7fb0e6}.chip.survived{color:var(--acc)}.chip.atk{color:var(--mut)}
+button,input,select{font:inherit;padding:7px 9px;border:1px solid #59626a;background:#3a4147;color:var(--ink)}
+button{cursor:pointer}button:hover:not(:disabled){border-color:var(--acc)}
+button.on{background:var(--acc);color:#111;border-color:var(--acc);font-weight:700}button:disabled{opacity:.4;cursor:default}
 .tools{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center}
-.big{font-size:18px;font-weight:700;padding:10px;border-radius:8px;background:var(--hi);margin:8px 0}
+.big{font-size:18px;font-weight:700;padding:10px;background:var(--hi);border:1px solid var(--acc);margin:8px 0}
 .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.row .plate{width:112px;height:30px}.row .sh{max-height:26px}
-#list .row{margin:4px 0}
 .main{display:grid;grid-template-columns:250px 1fr;gap:12px;align-items:start}.main.nolog{grid-template-columns:1fr}
 #log{max-height:80vh;overflow:auto;font-size:12.5px;position:sticky;top:8px}#log div{padding:1px 0;border-bottom:1px solid var(--line)}#log .lh{font-weight:700;color:var(--acc);margin-top:6px}
 .leg{font-size:12px;color:var(--mut);margin:8px 0}
 @media(max-width:900px){.main{grid-template-columns:1fr}#log{order:2;max-height:240px;position:static}}.hdr{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:50;padding:12px}
-.pop{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:16px;width:min(94vw,600px);max-height:90vh;overflow:auto;position:relative}
+.pop{background:var(--card);color:var(--ink);border:1px solid var(--acc);padding:16px;width:min(94vw,600px);max-height:90vh;overflow:auto;position:relative}
 .pop h2{margin-top:0;padding-right:40px}.pop table{width:100%;border-collapse:collapse;font-size:14px}.pop th,.pop td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}.pop th{background:var(--hi);color:var(--acc)}
 .pop .x{position:absolute;top:8px;right:8px;width:34px;height:34px;padding:0;font-size:20px;line-height:1;font-weight:700}
 #cd{z-index:100;flex-direction:column;color:#fff;text-align:center;font-weight:700;text-shadow:0 2px 8px #000}#cd .n{font-size:min(40vw,220px);line-height:1}#cd .t{font-size:20px}
 .o{color:var(--y);font-weight:700}.bl{color:var(--b);font-weight:700}
 .by{display:block;font-size:13px;font-weight:400;letter-spacing:.04em;text-transform:none;margin-top:2px}.by a{color:inherit;text-decoration:underline}.by a:hover{opacity:.8}
+/* start page, styled like Panzerchess */
+#lobby{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);overflow:auto;z-index:10}
+#lobby>div{width:min(380px,92vw);max-height:96vh;overflow:auto;display:grid;gap:10px;align-content:start;padding:4px 0}
+#lobby h1{margin:0;font-size:34px;letter-spacing:.06em}
+#lobby h3{margin:6px 0 0;font-size:14px;letter-spacing:.08em;color:var(--mut);text-transform:uppercase}
+#list .row{flex-wrap:nowrap;gap:8px;background:var(--card);border:1px solid var(--line);padding:7px 9px;margin-bottom:4px}
+#list .row b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list .mut{font-size:13px;padding:4px 0}
+#msg{color:var(--acc);min-height:1.2em;margin:0}
+.foot{font-size:13px;color:var(--mut);display:grid;gap:8px;justify-items:start;margin-top:6px}
 </style></head><body><div class="w">
-<div class="hdr"><h1>BATTLE STATIONS!<span class="by">by <a href="https://ag.adam-g-99c.workers.dev/">AdamG</a></span></h1><button id="cheat" class="hide">Cheat Sheet</button></div>
-<div id="lobby" class="card">
- <div class="tools"><input id="name" placeholder="Your name" maxlength="16"><button id="rules">Rules (PDF)</button></div>
- <h2>Open games</h2><div id="list"></div>
- <div class="tools"><button id="create">Create game</button><label><input type="checkbox" id="priv"> Private (join by code only)</label></div>
- <div class="tools"><input id="code" placeholder="Game code" maxlength="6" size="8"><button id="join">Join by code</button></div>
- <p id="msg" class="mut"></p></div>
+<div class="hdr hide"><h1>BATTLE STATIONS!<span class="by">by <a href="https://ag.adam-g-99c.workers.dev/">AdamG</a></span></h1><button id="cheat" class="hide">Cheat Sheet</button></div>
+<div id="lobby"><div>
+ <h1>Battle Stations!<span class="by">by <a href="https://ag.adam-g-99c.workers.dev/">AdamG</a></span></h1>
+ <input id="name" placeholder="Your name" maxlength="16" autocomplete="off">
+ <h3>Open games</h3><div id="list"><div class="mut">Loading…</div></div>
+ <h3>Create a game</h3>
+ <label><input type="checkbox" id="priv"> Private (hidden from the list, join by code only)</label>
+ <button id="create">Create game</button>
+ <h3>Have a code?</h3>
+ <div style="display:flex;gap:6px"><input id="code" placeholder="Game code" maxlength="6" autocomplete="off" style="flex:1;min-width:0"><button id="join">Join</button></div>
+ <p id="msg"></p>
+ <button id="rules">Rules (PDF)</button>
+ <div class="foot"><span>Game designed by AdamG - adam.g@gmx.co.uk</span><div class="wrap"><script type='text/javascript' src='https://storage.ko-fi.com/cdn/widget/Widget_2.js'></script><script type='text/javascript'>kofiwidget2.init('Support me on Ko-fi!', '#72a4f2', 'V7B02B9V5K');kofiwidget2.draw();</script></div></div>
+</div></div>
 <div id="ui" class="hide"><p id="status" class="mut"></p><div class="main" id="main"><aside id="log" class="card"></aside><div id="game"></div></div></div>
 </div>
 <div id="cs" class="modal hide"><div class="pop" role="dialog" aria-modal="true" aria-label="Cheat Sheet"><button class="x" id="csx" aria-label="Close">&times;</button><h2>Table 1. Resolving Attacks</h2><table id="cst"></table></div></div>
@@ -69,7 +86,7 @@ function connect(){if(es)es.close();es=new EventSource(`/api/events?id=${id}&tok
  es.onerror=async()=>{if(es.readyState!==2)return;const r=await post('act',{id,token:tok_,op:'ping'}).catch(()=>null);
   if(r&&r.error==='Game not found'){delete localStorage['bs'+id];location.href=location.pathname;return}setTimeout(connect,2000)}}
 function enter(r){if(r.error){$('#msg').textContent=r.error;return}id=r.id;tok_=r.token;localStorage['bs'+id]=tok_;location.hash=id;
- $('#lobby').classList.add('hide');$('#ui').classList.remove('hide');$('#cheat').classList.remove('hide');connect()}
+ $('#lobby').classList.add('hide');$('.hdr').classList.remove('hide');$('#ui').classList.remove('hide');$('#cheat').classList.remove('hide');connect()}
 const getName=()=>{const v=$('#name').value.trim();if(!v){$('#msg').textContent='Enter your name first';$('#name').focus();return null}localStorage.bsName=v;return v};
 $('#name').value=localStorage.bsName||'';
 $('#create').onclick=async()=>{const name=getName();if(!name)return;enter(await post('create',{name,priv:$('#priv').checked}))};
