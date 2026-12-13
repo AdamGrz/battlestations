@@ -55,6 +55,8 @@ button.on{background:var(--acc);color:#111;border-color:var(--acc);font-weight:7
  <h3>Create a game</h3>
  <label><input type="checkbox" id="priv"> Private (hidden from the list, join by code only)</label>
  <button id="create">Create game</button>
+ <h3>Play the computer</h3>
+ <div style="display:flex;gap:6px"><select id="lvl" style="flex:1;min-width:0"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select><button id="cpu">Play</button></div>
  <h3>Have a code?</h3>
  <div style="display:flex;gap:6px"><input id="code" placeholder="Game code" maxlength="6" autocomplete="off" style="flex:1;min-width:0"><button id="join">Join</button></div>
  <p id="msg"></p>
@@ -90,6 +92,8 @@ function enter(r){if(r.error){$('#msg').textContent=r.error;return}id=r.id;tok_=
 const getName=()=>{const v=$('#name').value.trim();if(!v){$('#msg').textContent='Enter your name first';$('#name').focus();return null}localStorage.bsName=v;return v};
 $('#name').value=localStorage.bsName||'';
 $('#create').onclick=async()=>{const name=getName();if(!name)return;enter(await post('create',{name,priv:$('#priv').checked}))};
+$('#lvl').value=localStorage.bsLvl||'normal';
+$('#cpu').onclick=async()=>{const name=getName();if(!name)return;localStorage.bsLvl=$('#lvl').value;enter(await post('create',{name,ai:$('#lvl').value}))};
 async function joinGame(c){c=String(c||'').trim().toUpperCase();if(!c){$('#msg').textContent='Enter a game code';return}
  if(localStorage['bs'+c])return enter({id:c,token:localStorage['bs'+c]}); // your own game / reconnect
  const name=getName();if(!name)return;const r=await post('join',{id:c,name});if(r.error)refreshLobby();enter(r)}

@@ -1,6 +1,8 @@
 // Battle Stations server: zero dependencies. HTTP + Server-Sent Events. Run: node server.js  (PORT env optional)
 // The server is the referee: each player only ever receives their OWN fleet plus public information.
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
+const{Bot,LEVELS}=require('./ai');
+const BOT_MS=900; // the computer "thinks" briefly before locking its orders
 const NAMES=['Submarine','Destroyer','Missile Destroyer','Light Cruiser','Battlecruiser','Battleship','Frigate'];
 const CNT=[2,2,1,2,1,2,2],PTS=[1,1,3,2,3,2,1];
 const BT=[[3,4,5],[0,4,5,6],[0,1,2,3,5],[1,2,6],[1,2,3,5,6],[1,2,3,4,5],[0,1]]; // BT[a] = ship types that type a beats (Table 1)
@@ -15,10 +17,12 @@ const swp=(b,s)=>{b=[...b];if(s[0]>=0&&s[1]>=0)[b[s[0]],b[s[1]]]=[b[s[1]],b[s[0]
 function shuffle(){const a=[];CNT.forEach((c,t)=>{for(let i=0;i<c;i++)a.push(t)});
   for(let i=11;i>0;i--){const j=crypto.randomInt(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
 function validBoard(b){return Array.isArray(b)&&b.length===12&&CNT.every((c,t)=>b.filter(x=>x===t).length===c)}
-function newGame(name,priv){
-  return{id:rnd(3).toUpperCase(),status:'waiting',names:[name,''],seats:[rnd(8),null],made:0,priv:!!priv,
+function newGame(name,priv,ai){
+  const g={id:rnd(3).toUpperCase(),status:'waiting',names:[name,''],seats:[rnd(8),null],made:0,priv:!!priv,
     boards:[shuffle(),shuffle()],ready:[0,0],turn:1,orders:[null,null],ev:[5,5],des:[[],[]],
-    rep:null,repN:0,phase:'orders',proceed:[0,0],log:[],winner:null,why:'',clients:[],born:Date.now(),t:Date.now()}}
+    rep:null,repN:0,phase:'orders',proceed:[0,0],log:[],winner:null,why:'',clients:[],born:Date.now(),t:Date.now()};
+  if(LEVELS[ai]){g.seats[1]='cpu:'+rnd(8);g.names[1]='Computer ('+LEVELS[ai].label+')';g.priv=true;g.status='setup';g.ready[1]=1;g.bot=new Bot(ai,1)}
+  return g}
 const L=v=>Number.isInteger(v)&&v>=0&&v<12,NL=v=>v===-1||L(v);
 function checkOrders(g,s,o){ // returns normalised orders or an error string
   if(!o||typeof o!=='object')return'Bad orders';
@@ -73,8 +77,16 @@ function act(g,s,p){
 function view(g,seat){const o=1-seat,over=g.status==='over';
   return{id:g.id,you:seat,names:g.names,priv:g.priv,status:g.status,turn:g.turn,board:g.boards[seat],enemy:g.boards[o].map(t=>t>=0?1:0),
     efull:over?g.boards[o]:null,ready:g.ready,locked:g.orders.map(x=>!!x),mine:g.orders[seat],ev:g.ev,des:g.des,winner:g.winner,why:g.why,
-    rep:g.rep,phase:g.phase,cd:g.phase==='countdown'?Math.max(0,g.cdEnd-Date.now()):null,proceed:g.proceed,log:g.log.slice(-300),repN:g.repN,online:[0,1].map(i=>g.clients.some(c=>c.seat===i))}}
-function send(g){for(const c of g.clients)c.res.write('data: '+JSON.stringify(view(g,c.seat))+'\n\n')}
+    rep:g.rep,phase:g.phase,cd:g.phase==='countdown'?Math.max(0,g.cdEnd-Date.now()):null,proceed:g.proceed,log:g.log.slice(-300),repN:g.repN,online:[0,1].map(i=>(i===1&&!!g.bot)||g.clients.some(c=>c.seat===i))}}
+function botTick(g){ // the computer reads only view(g,1), exactly what a human player would see
+  const B=g.bot;if(!B||g.status!=='play')return;
+  if(g.phase==='results'){B.observe(view(g,1));if(!g.proceed[1]){g.proceed[1]=1;if(g.proceed[0]){g.phase='orders';g.rep=null;g.proceed=[0,0]}}}
+  if(g.phase==='orders'&&!g.orders[1]&&!g.botT)g.botT=setTimeout(()=>{g.botT=null;
+    if(g.status!=='play'||g.phase!=='orders'||g.orders[1])return;
+    let e;try{e=act(g,1,{op:'lock',orders:B.decide(view(g,1))})}catch(x){e=String(x)}
+    if(e){console.error('bot orders rejected:',e);act(g,1,{op:'lock',orders:{swap:[-1,-1],f1:-1,f2:-1,ev:-1,t1:-1,t2:-1}})}
+    send(g)},BOT_MS)}
+function send(g){botTick(g);for(const c of g.clients)c.res.write('data: '+JSON.stringify(view(g,c.seat))+'\n\n')}
 const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.pdf':'application/pdf','.jpg':'image/jpeg','.png':'image/png'};
 function handle(req,res){
   const url=new URL(req.url,'http://x'),q=url.searchParams;
@@ -94,7 +106,7 @@ function handle(req,res){
     let b='';req.on('data',d=>{b+=d;if(b.length>5e3)req.destroy()});
     req.on('end',()=>{let p;try{p=JSON.parse(b||'{}')}catch{return json({error:'Bad request'},400)}
       if(!p||typeof p!=='object'||Array.isArray(p))return json({error:'Bad request'},400);
-      if(url.pathname==='/api/create'){const g=newGame(cleanName(p.name),p.priv);games.set(g.id,g);return json({id:g.id,token:g.seats[0],seat:0})}
+      if(url.pathname==='/api/create'){const g=newGame(cleanName(p.name),p.priv,p.ai);games.set(g.id,g);return json({id:g.id,token:g.seats[0],seat:0})}
       const g=games.get(String(p.id||'').toUpperCase());if(!g)return json({error:'Game not found'},404);
       if(url.pathname==='/api/join'){
         if(g.seats[1])return json({error:'Game is full'},409);
@@ -113,6 +125,6 @@ if(require.main===module){
     .listen(process.env.PORT||3000,()=>console.log('Battle Stations on port '+(process.env.PORT||3000)));
   process.on('uncaughtException',e=>console.error('uncaught:',e)); // one bad request must never kill every running game
   setInterval(()=>{const now=Date.now();for(const[id,g]of games){const w=g.status==='waiting';if(w&&g.clients.some(c=>c.seat===g.made))g.t=now;
-    if(now-g.t>(w?10*6e4:6*36e5)){if(g.timer)clearTimeout(g.timer);games.delete(id)}}},6e4);
+    if(now-g.t>(w?10*6e4:6*36e5)){if(g.timer)clearTimeout(g.timer);if(g.botT)clearTimeout(g.botT);games.delete(id)}}},6e4);
 }
-module.exports={resolve,checkOrders,newGame,act,view,BT};
+module.exports={resolve,checkOrders,newGame,act,view,BT,botTick};
